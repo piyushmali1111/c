@@ -1,102 +1,190 @@
 #include <iostream>
-#include <vector>
 #include <string>
+#include <vector>
+#include <iomanip>
 
 using namespace std;
 
-void unipolarNRZ(const vector<int>& bits) {
-    cout << "Unipolar NRZ:\n+V | ";
-    for (int b : bits) cout << (b == 1 ? "---- " : "     ");
-    cout << "\n 0 | ";
-    for (int b : bits) cout << (b == 0 ? "---- " : "     ");
-    cout << "\n";
-}
+// Container for a single bit's duration (split into 2 half-bit intervals)
+struct SignalLevel {
+    int v1; // Voltage during first half of bit period
+    int v2; // Voltage during second half of bit period
+};
 
-void polarNRZL(const vector<int>& bits) {
-    cout << "Polar NRZ-L:\n+V | ";
-    for (int b : bits) cout << (b == 0 ? "---- " : "     ");
-    cout << "\n-V | ";
-    for (int b : bits) cout << (b == 1 ? "---- " : "     ");
-    cout << "\n";
-}
+// Represents a full scheme's calculated waveform
+struct EncodingResult {
+    string name;
+    vector<SignalLevel> levels;
+};
 
-void polarNRZI(const vector<int>& bits) {
-    cout << "Polar NRZ-I:\n";
-    int currentLevel = 1;
-    vector<int> levels;
-    for (int b : bits) {
-        if (b == 1) currentLevel = (currentLevel == 1) ? -1 : 1;
-        levels.push_back(currentLevel);
+// Functions to compute each scheme's signal levels
+vector<SignalLevel> encodeUnipolarNRZ(const string& data) {
+    vector<SignalLevel> levels;
+    for (char bit : data) {
+        int v = (bit == '1') ? 5 : 0;
+        levels.push_back({v, v});
     }
-    cout << "+V | ";
-    for (int lvl : levels) cout << (lvl == 1 ? "---- " : "     ");
-    cout << "\n-V | ";
-    for (int lvl : levels) cout << (lvl == -1 ? "---- " : "     ");
-    cout << "\n";
+    return levels;
 }
 
-void bipolarAMI(const vector<int>& bits) {
-    cout << "Bipolar AMI:\n";
-    int lastPolarity = -1;
-    vector<int> levels;
-    for (int b : bits) {
-        if (b == 0) {
-            levels.push_back(0);
+vector<SignalLevel> encodePolarNRZL(const string& data) {
+    vector<SignalLevel> levels;
+    for (char bit : data) {
+        int v = (bit == '1') ? 5 : -5;
+        levels.push_back({v, v});
+    }
+    return levels;
+}
+
+vector<SignalLevel> encodeNRZI(const string& data) {
+    vector<SignalLevel> levels;
+    int signal = -5; // Default initial level
+    for (char bit : data) {
+        if (bit == '1') signal = -signal; // Transition on 1
+        levels.push_back({signal, signal});
+    }
+    return levels;
+}
+
+vector<SignalLevel> encodeAMI(const string& data) {
+    vector<SignalLevel> levels;
+    int signal = -5;
+    for (char bit : data) {
+        if (bit == '1') {
+            signal = -signal; // Alternate polarity on 1
+            levels.push_back({signal, signal});
         } else {
-            lastPolarity = (lastPolarity == 1) ? -1 : 1;
-            levels.push_back(lastPolarity);
+            levels.push_back({0, 0});
         }
     }
-    cout << "+V | ";
-    for (int lvl : levels) cout << (lvl == 1 ? "---- " : "     ");
-    cout << "\n 0 | ";
-    for (int lvl : levels) cout << (lvl == 0 ? "---- " : "     ");
-    cout << "\n-V | ";
-    for (int lvl : levels) cout << (lvl == -1 ? "---- " : "     ");
-    cout << "\n";
+    return levels;
 }
 
-void manchester(const vector<int>& bits) {
-    cout << "Manchester:\n";
-    cout << "+V | ";
-    for (int b : bits) cout << (b == 0 ? "--   " : "  -- ");
-    cout << "\n-V | ";
-    for (int b : bits) cout << (b == 0 ? "  -- " : "--   ");
-    cout << "\n";
-}
-
-void diffManchester(const vector<int>& bits) {
-    cout << "Differential Manchester:\n";
-    int current = 1;
-    vector<int> levels;
-    for (int b : bits) {
-        if (b == 1) current = -current;
-        levels.push_back(current);
+vector<SignalLevel> encodeManchester(const string& data) {
+    vector<SignalLevel> levels;
+    for (char bit : data) {
+        if (bit == '0')
+            levels.push_back({5, -5});  // 0 -> High to Low
+        else
+            levels.push_back({-5, 5});  // 1 -> Low to High
     }
-    cout << "+V | ";
-    for (int lvl : levels) cout << (lvl == 1 ? "--   " : "  -- ");
-    cout << "\n-V | ";
-    for (int lvl : levels) cout << (lvl == 1 ? "  -- " : "--   ");
-    cout << "\n";
+    return levels;
+}
+
+vector<SignalLevel> encodeDiffManchester(const string& data) {
+    vector<SignalLevel> levels;
+    int signal = -5;
+    for (char bit : data) {
+        if (bit == '0') signal = -signal; // Transition at start if 0
+        levels.push_back({signal, -signal}); // Transition mid-bit
+        signal = -signal;
+    }
+    return levels;
+}
+
+// Draws all encoding waveforms synchronized on the same time scale
+void drawAllWaveforms(const string& data, const vector<EncodingResult>& results) {
+    const int labelWidth = 24; // Padding for scheme labels
+
+    // 1. Draw Bit Header & Clock Dividers
+    cout << "\n" << string(labelWidth + 2, ' ');
+    for (char bit : data) {
+        cout << "  " << bit << "    ";
+    }
+    cout << "\n" << string(labelWidth + 2, ' ');
+    for (size_t i = 0; i < data.length(); ++i) {
+        cout << "+-----+";
+    }
+    cout << "\n" << string(75, '-') << "\n";
+
+    // 2. Render Each Encoding Scheme
+    for (const auto& res : results) {
+        string topRow = "";
+        string midRow = "";
+        string botRow = "";
+
+        int prevEndVoltage = 0;
+
+        for (size_t i = 0; i < res.levels.size(); ++i) {
+            int v1 = res.levels[i].v1;
+            int v2 = res.levels[i].v2;
+
+            // Bit boundary vertical line (if voltage changes from previous bit)
+            bool boundaryTransition = (i > 0 && v1 != prevEndVoltage);
+
+            if (boundaryTransition) {
+                topRow += "|"; midRow += "|"; botRow += "|";
+            } else {
+                topRow += " "; midRow += " "; botRow += " ";
+            }
+
+            // First half of bit
+            topRow += (v1 == 5)  ? "---" : "   ";
+            midRow += (v1 == 0)  ? "---" : "   ";
+            botRow += (v1 == -5) ? "---" : "   ";
+
+            // Mid-bit transition line
+            if (v1 != v2) {
+                topRow += "|"; midRow += "|"; botRow += "|";
+            } else {
+                topRow += " "; midRow += " "; botRow += " ";
+            }
+
+            // Second half of bit
+            topRow += (v2 == 5)  ? "---" : "   ";
+            midRow += (v2 == 0)  ? "---" : "   ";
+            botRow += (v2 == -5) ? "---" : "   ";
+
+            prevEndVoltage = v2;
+        }
+
+        // Output Scheme Name and ASCII Waveform
+        cout << left << setw(labelWidth) << (res.name + " (+5V)") << "| " << topRow << "\n";
+        cout << left << setw(labelWidth) << " (0V)"                   << "| " << midRow << "\n";
+        cout << left << setw(labelWidth) << " (-5V)"                  << "| " << botRow << "\n";
+        cout << string(75, '-') << "\n";
+    }
 }
 
 int main() {
-    vector<int> bits = {1, 0, 1, 1, 0, 0, 1};
-    cout << "Input Bits: ";
-    for (int b : bits) cout << b << " ";
-    cout << "\n\n";
+    string data;
 
-    unipolarNRZ(bits);
-    cout << "\n";
-    polarNRZL(bits);
-    cout << "\n";
-    polarNRZI(bits);
-    cout << "\n";
-    bipolarAMI(bits);
-    cout << "\n";
-    manchester(bits);
-    cout << "\n";
-    diffManchester(bits);
+    while (true) {
+        cout << "\nEnter binary sequence (or type 'exit' to quit): ";
+        cin >> data;
+
+        if (data == "exit" || data == "EXIT") {
+            cout << "Exiting program. Goodbye!\n";
+            break;
+        }
+
+        // Input Validation: Ensure string contains only '0' and '1'
+        bool valid = true;
+        for (char c : data) {
+            if (c != '0' && c != '1') {
+                valid = false;
+                break;
+            }
+        }
+
+        if (!valid) {
+            cout << "Invalid input! Please enter binary digits (0 and 1) only.\n";
+            continue;
+        }
+
+        // Run all encoding schemes at once
+        vector<EncodingResult> results = {
+            {"1. Unipolar NRZ",         encodeUnipolarNRZ(data)},
+            {"2. Polar NRZ-L",          encodePolarNRZL(data)},
+            {"3. NRZI",                 encodeNRZI(data)},
+            {"4. Bipolar (AMI)",        encodeAMI(data)},
+            {"5. Manchester",           encodeManchester(data)},
+            {"6. Diff Manchester",     encodeDiffManchester(data)}
+        };
+
+        // Render aligned output
+        drawAllWaveforms(data, results);
+    }
 
     return 0;
 }
