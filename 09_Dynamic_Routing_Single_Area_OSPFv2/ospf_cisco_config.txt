@@ -1,0 +1,141 @@
+! ==============================================================================
+! EXPERIMENT 9: DYNAMIC ROUTING DEPLOYMENT VIA SINGLE-AREA OSPFv2 (AREA 0)
+! Directly Copy-Pasteable Cisco IOS Configuration (R1, R2, R3)
+! ==============================================================================
+
+
+! ------------------------------------------------------------------------------
+! PART 1: ROUTER 1 (R1) - Router ID: 1.1.1.1
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! - Assigns IP addresses to R1's LAN interface (FastEthernet0/0 or Gig0/0)
+!   and two point-to-point /30 WAN links toward R2 and R3.
+! - `clock rate 64000` is applied on DCE Serial interfaces (omit if using
+!   GigabitEthernet links on Cisco 2911 routers).
+! - `router ospf 1` starts OSPFv2 process ID 1.
+! - `router-id 1.1.1.1` sets an explicit unique 32-bit OSPF Router ID.
+! - `network <net> <wildcard> area 0` advertises matching interfaces into the
+!   OSPF Area 0 backbone using inverse (wildcard) masks (0.0.0.255 for /24,
+!   0.0.0.3 for /30).
+! ------------------------------------------------------------------------------
+enable
+configure terminal
+hostname R1
+interface FastEthernet0/0
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+ exit
+interface Serial0/0/0
+ ip address 10.0.12.1 255.255.255.252
+ clock rate 64000
+ no shutdown
+ exit
+interface Serial0/0/1
+ ip address 10.0.13.1 255.255.255.252
+ clock rate 64000
+ no shutdown
+ exit
+router ospf 1
+ router-id 1.1.1.1
+ network 192.168.1.0 0.0.0.255 area 0
+ network 10.0.12.0 0.0.0.3 area 0
+ network 10.0.13.0 0.0.0.3 area 0
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART 2: ROUTER 2 (R2) - Router ID: 2.2.2.2
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! - Forms OSPF neighbor adjacencies with R1 (10.0.12.0/30) and R3 (10.0.23.0/30)
+!   and advertises LAN 192.168.2.0/24 into Area 0.
+! - Provides the redundant upper triangle path in the 3-router topology.
+! ------------------------------------------------------------------------------
+enable
+configure terminal
+hostname R2
+interface FastEthernet0/0
+ ip address 192.168.2.1 255.255.255.0
+ no shutdown
+ exit
+interface Serial0/0/0
+ ip address 10.0.12.2 255.255.255.252
+ no shutdown
+ exit
+interface Serial0/0/1
+ ip address 10.0.23.1 255.255.255.252
+ clock rate 64000
+ no shutdown
+ exit
+router ospf 1
+ router-id 2.2.2.2
+ network 192.168.2.0 0.0.0.255 area 0
+ network 10.0.12.0 0.0.0.3 area 0
+ network 10.0.23.0 0.0.0.3 area 0
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART 3: ROUTER 3 (R3) - Router ID: 3.3.3.3
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! - Connects to R1 (10.0.13.0/30) and R2 (10.0.23.0/30) and advertises LAN
+!   192.168.3.0/24 into Area 0.
+! - Once all 3 routers exchange LSAs and reach FULL adjacency, Dijkstra SPF
+!   installs the lowest-cost path into each router's routing table.
+! ------------------------------------------------------------------------------
+enable
+configure terminal
+hostname R3
+interface FastEthernet0/0
+ ip address 192.168.3.1 255.255.255.0
+ no shutdown
+ exit
+interface Serial0/0/0
+ ip address 10.0.13.2 255.255.255.252
+ no shutdown
+ exit
+interface Serial0/0/1
+ ip address 10.0.23.2 255.255.255.252
+ no shutdown
+ exit
+router ospf 1
+ router-id 3.3.3.3
+ network 192.168.3.0 0.0.0.255 area 0
+ network 10.0.13.0 0.0.0.3 area 0
+ network 10.0.23.0 0.0.0.3 area 0
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART 4: OPTIONAL - 2911 GIGABITETHERNET TRIANGLE TOPOLOGY MAPPING
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! If building the 2911 GigabitEthernet triangle shown in the topology PNGs
+! (PC1 -> R1 Gig0/0, R1 Gig0/1 <-> R2 Gig0/0, R2 Gig0/1 <-> R3 Gig0/1,
+!  R1 Gig0/2 <-> R3 Gig0/2, R3 Gig0/0 -> PC2), replace Serial/FastEthernet
+! names above with GigabitEthernet0/0, 0/1, 0/2 and omit `clock rate 64000`.
+! To influence OSPF path selection via cost: `ip ospf cost <value>` on an
+! interface overrides the default cost (10^8 / Bandwidth).
+! ------------------------------------------------------------------------------
+
+
+! ------------------------------------------------------------------------------
+! PART 5: VERIFICATION COMMANDS (RUN IN PRIVILEGED EXEC MODE `#`)
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! - `show ip ospf neighbor` : Confirms neighbor state is FULL.
+! - `show ip route ospf`    : Lists routes learned via OSPF ('O' flag) & cost.
+! - `show ip ospf database` : Inspects the Link-State Database (LSAs).
+! - `ping 192.168.2.1`      : Verifies end-to-end reachability across Area 0.
+! ------------------------------------------------------------------------------
+show ip ospf neighbor
+show ip route ospf
+show ip ospf database
+ping 192.168.2.1

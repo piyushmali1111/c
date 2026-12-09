@@ -1,0 +1,110 @@
+! ==============================================================================
+! EXPERIMENT 3: SWITCH & ROUTER CONFIGURATION AND PORT ASSIGNMENT
+! Directly Copy-Pasteable Cisco IOS & Host CLI Commands
+! ==============================================================================
+
+
+! ------------------------------------------------------------------------------
+! PART 1A: SWITCH0 PORT ASSIGNMENT (MATCHING LAB SCREENSHOT - DEFAULT VLAN 1)
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! Configures Switch0 (Cisco 2960-24TT) access ports FastEthernet 0/1 (PC0),
+! FastEthernet 0/2 (PC1), and FastEthernet 0/24 (Router1 uplink) in VLAN 1.
+! - `switchport mode access` forces the port into non-trunking host mode.
+! - `switchport access vlan 1` explicitly assigns the port to VLAN 1.
+! - `no shutdown` administratively enables each interface.
+! - `end` returns to Privileged EXEC mode to verify with `show interfaces status`.
+! ------------------------------------------------------------------------------
+enable
+configure terminal
+hostname Switch0
+interface fastEthernet 0/1
+ switchport mode access
+ switchport access vlan 1
+ no shutdown
+ exit
+interface fastEthernet 0/2
+ switchport mode access
+ switchport access vlan 1
+ no shutdown
+ exit
+interface fastEthernet 0/24
+ switchport mode access
+ switchport access vlan 1
+ no shutdown
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART 1B: SWITCH0 VLAN 10 CREATION & TRUNK PORT ASSIGNMENT (SEGMENTED LAN)
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! Creates an isolated broadcast domain (VLAN 10 named IT_Dept) using IEEE 802.1Q:
+! - `vlan 10` / `name IT_Dept` defines VLAN 10 in the switch VLAN database.
+! - `switchport access vlan 10` isolates Fa0/1 (PC0) into VLAN 10.
+! - `switchport mode trunk` configures the router/switch uplink (Gig0/1 or Fa0/24)
+!   to carry 802.1Q tagged frames for multiple VLANs simultaneously.
+! ------------------------------------------------------------------------------
+enable
+configure terminal
+hostname Switch0
+vlan 10
+ name IT_Dept
+ exit
+interface FastEthernet0/1
+ switchport mode access
+ switchport access vlan 10
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ switchport mode trunk
+ no shutdown
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART 2: ROUTER1 GIGABITETHERNET0/0 GATEWAY CONFIGURATION
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! Configures Router1 (Cisco 1941) GigabitEthernet 0/0 as the Default Gateway
+! (192.168.1.254/24) for the LAN connected via Switch0.
+! - Router interfaces are administratively down by default; `no shutdown`
+!   brings both the physical link and line protocol state to `up/up`.
+! - Do NOT type `end` after already exiting to `Router#`; `exit` from
+!   `(config)#` returns cleanly to Privileged EXEC mode.
+! ------------------------------------------------------------------------------
+enable
+configure terminal
+hostname Router1
+interface gigabitEthernet 0/0
+ ip address 192.168.1.254 255.255.255.0
+ no shutdown
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART 3: VERIFICATION COMMANDS (SWITCH, ROUTER & HOST PING)
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! 1. On Switch0: Verify VLAN membership and port link/duplex/speed status.
+! 2. On Router1: Confirm GigabitEthernet0/0 has IP 192.168.1.254 and is up/up.
+! 3. On PC0 (192.168.1.1, GW 192.168.1.254): Ping peer PC1 (192.168.1.2) and
+!    the Router1 default gateway (192.168.1.254).
+! ------------------------------------------------------------------------------
+
+! --- Run on Switch0# ---
+show vlan brief
+show interfaces status
+
+! --- Run on Router1# ---
+show ip interface brief
+
+! --- Run on PC0 Command Prompt (C:\>) ---
+ping 192.168.1.2
+ping 192.168.1.254

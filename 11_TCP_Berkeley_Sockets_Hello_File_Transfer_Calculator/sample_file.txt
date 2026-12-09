@@ -1,0 +1,7 @@
+Hello, this is a test file for the TCP Berkeley Socket File Transfer experiment!
+It contains multiple lines of text to test streaming, chunking, and TCP packet fragmentation.
+Networking Lab Assignment 7:
+- TCP Berkeley Socket Primitives
+- Wired & Wireless P2P Network Communication
+- Packet trace capture & analysis using Wireshark / Fiddler
+File transfer completed successfully!

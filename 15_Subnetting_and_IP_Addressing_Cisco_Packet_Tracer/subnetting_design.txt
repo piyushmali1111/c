@@ -1,0 +1,149 @@
+! ==============================================================================
+! EXPERIMENT 15: SUBNETTING & IP ADDRESSING SCHEMES
+! Directly Copy-Pasteable Subnetting Design & Cisco IOS Configuration
+! ==============================================================================
+
+
+! ------------------------------------------------------------------------------
+! PART A: SINGLE-ROUTER 2-SUBNET /25 SETUP (COURSE TOPOLOGY — Router0)
+! ------------------------------------------------------------------------------
+! Base Network     : 192.168.1.0/24 (256 total IPv4 addresses)
+! Required Subnets : 2 LANs (LAN A & LAN B) -> Borrow 1 host bit (/25)
+! New Prefix / Mask: /25 -> 255.255.255.128 (Block Size = 128, 126 usable hosts)
+!
+! +----------+---------+-----------------+-----------------------+---------------+-----------------+
+! | Subnet # | LAN     | Network Address | Usable Host Range     | Broadcast     | Default Gateway |
+! +----------+---------+-----------------+-----------------------+---------------+-----------------+
+! | Subnet 1 | LAN A   | 192.168.1.0/25  | 192.168.1.1   - .126  | 192.168.1.127 | 192.168.1.1     |
+! | Subnet 2 | LAN B   | 192.168.1.128/25| 192.168.1.129 - .254  | 192.168.1.255 | 192.168.1.129   |
+! +----------+---------+-----------------+-----------------------+---------------+-----------------+
+!
+! Sample Host IPs:
+! - PC0: 192.168.1.10  / 255.255.255.128 / Gateway 192.168.1.1
+! - PC1: 192.168.1.11  / 255.255.255.128 / Gateway 192.168.1.1
+! - PC2: 192.168.1.140 / 255.255.255.128 / Gateway 192.168.1.129
+! - PC3: 192.168.1.141 / 255.255.255.128 / Gateway 192.168.1.129
+!
+! Use & Logic:
+! Both /25 LANs connect directly to Router0 (Gig0/0 and Gig0/1), so Router0
+! routes between them automatically without static routes.
+! ------------------------------------------------------------------------------
+
+! --- ROUTER 0 (Single-Router /25 Gateways) ---
+enable
+configure terminal
+hostname Router0
+interface GigabitEthernet0/0
+ ip address 192.168.1.1 255.255.255.128
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ ip address 192.168.1.129 255.255.255.128
+ no shutdown
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART B: 4-DEPARTMENT /26 SUBNETTING SCHEME (192.168.1.0/24)
+! ------------------------------------------------------------------------------
+! Base Network     : 192.168.1.0/24 (256 total IPv4 addresses)
+! Required Subnets : 4 Departments (IT, Sales, Accounts, HR) -> Borrow 2 bits
+! New Prefix / Mask: /26 -> 255.255.255.192 (Block Size = 64, 62 usable hosts)
+!
+! +----------+-------------+-----------------+-----------------------+---------------+-----------------+
+! | Subnet # | Department  | Network Address | Usable Host Range     | Broadcast     | Default Gateway |
+! +----------+-------------+-----------------+-----------------------+---------------+-----------------+
+! | Subnet 1 | IT          | 192.168.1.0/26  | 192.168.1.1   - .62   | 192.168.1.63  | 192.168.1.1     |
+! | Subnet 2 | Sales       | 192.168.1.64/26 | 192.168.1.65  - .126  | 192.168.1.127 | 192.168.1.65    |
+! | Subnet 3 | Accounts    | 192.168.1.128/26| 192.168.1.129 - .190  | 192.168.1.191 | 192.168.1.129   |
+! | Subnet 4 | HR          | 192.168.1.192/26| 192.168.1.193 - .254  | 192.168.1.255 | 192.168.1.193   |
+! +----------+-------------+-----------------+-----------------------+---------------+-----------------+
+
+
+! ------------------------------------------------------------------------------
+! PART B1: DUAL-ROUTER /26 TOPOLOGY (Router7 & Router9 — ass4_subnetting.pkt)
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! Router7 serves Subnet 1 (IT: 192.168.1.0/26) and Router9 serves Subnet 2
+! (Sales: 192.168.1.64/26), connected via a /30 transit link (192.168.1.128/30).
+! Static routes forward packets between Subnet 1 and Subnet 2 across the link.
+! ------------------------------------------------------------------------------
+
+! --- ROUTER 7 (Subnet 1 Gateway: 192.168.1.1/26) ---
+enable
+configure terminal
+hostname Router7
+interface GigabitEthernet0/0
+ ip address 192.168.1.1 255.255.255.192
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ ip address 192.168.1.129 255.255.255.252
+ no shutdown
+ exit
+ip route 192.168.1.64 255.255.255.192 192.168.1.130
+end
+write memory
+
+! --- ROUTER 9 (Subnet 2 Gateway: 192.168.1.65/26) ---
+enable
+configure terminal
+hostname Router9
+interface GigabitEthernet0/0
+ ip address 192.168.1.65 255.255.255.192
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ ip address 192.168.1.130 255.255.255.252
+ no shutdown
+ exit
+ip route 192.168.1.0 255.255.255.192 192.168.1.129
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART B2: ROUTER-ON-A-STICK INTER-VLAN SUBNETTING (ALL 4 /26 SUBNETS)
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! Splits one physical GigabitEthernet0/0/0 interface into 4 logical 802.1Q
+! sub-interfaces (.10, .20, .30, .40), each acting as the Default Gateway for
+! one /26 subnet. The parent interface has NO IP address and is enabled via
+! `no shutdown`.
+! ------------------------------------------------------------------------------
+enable
+configure terminal
+interface GigabitEthernet0/0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.1.1 255.255.255.192
+ exit
+interface GigabitEthernet0/0/0.20
+ encapsulation dot1Q 20
+ ip address 192.168.1.65 255.255.255.192
+ exit
+interface GigabitEthernet0/0/0.30
+ encapsulation dot1Q 30
+ ip address 192.168.1.129 255.255.255.192
+ exit
+interface GigabitEthernet0/0/0.40
+ encapsulation dot1Q 40
+ ip address 192.168.1.193 255.255.255.192
+ exit
+interface GigabitEthernet0/0/0
+ no shutdown
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART C: VERIFICATION COMMANDS
+! ------------------------------------------------------------------------------
+show ip interface brief
+show ip route
+! Part A (/25) test from PC0:
+! ping 192.168.1.140
+! Part B (/26) test from PC0:
+! ping 192.168.1.66

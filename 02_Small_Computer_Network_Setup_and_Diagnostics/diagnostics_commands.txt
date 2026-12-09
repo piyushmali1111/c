@@ -1,0 +1,54 @@
+# ==============================================================================
+# EXPERIMENT 2: SMALL COMPUTER NETWORK SETUP & NETWORKING DIAGNOSTICS
+# Directly Copy-Pasteable Commands (Packet Tracer PC CLI & Windows PowerShell)
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# PART 1: CISCO PACKET TRACER - WIRED NETWORK PING VERIFICATION
+# ------------------------------------------------------------------------------
+# Use & Logic:
+# After assigning static IPs (PC0: 192.168.1.1/24, PC1: 192.168.1.2/24) and
+# connecting both PCs to Switch0 using Copper Straight-Through cables, run
+# these commands in PC0 -> Desktop -> Command Prompt.
+# - `ipconfig` verifies that the local NIC has the correct IPv4 & Subnet Mask.
+# - `ping 192.168.1.2` sends 4 ICMP Echo Request packets through Switch0 to
+#   verify Layer 2 MAC learning and Layer 3 end-to-end reachability.
+# - `arp -a` confirms PC0 resolved PC1's IP to its MAC address via ARP.
+# ------------------------------------------------------------------------------
+ipconfig
+ping 192.168.1.2
+arp -a
+
+
+# ------------------------------------------------------------------------------
+# PART 2: CISCO PACKET TRACER - WIRELESS NETWORK PING VERIFICATION
+# ------------------------------------------------------------------------------
+# Use & Logic:
+# Tablet PC0 (192.168.2.1/24) and Tablet PC1 (192.168.2.2/24) associate with
+# AccessPoint-PT (Access Point0) over IEEE 802.11 wireless links.
+# Run in Tablet PC0 -> Desktop -> Command Prompt to verify wireless bridging.
+# ------------------------------------------------------------------------------
+ipconfig
+ping 192.168.2.2
+arp -a
+
+
+# ------------------------------------------------------------------------------
+# PART 3: WINDOWS HOST NETWORK DIAGNOSTICS (POWERSHELL / CMD)
+# ------------------------------------------------------------------------------
+# Use & Logic:
+# Run these standard OS networking utilities on a real Windows machine:
+# 1. `ipconfig /all`  -> Displays IPv4, Subnet Mask, Gateway, MAC, DHCP & DNS.
+# 2. `ping`           -> Tests ICMP reachability, RTT latency, and packet loss.
+# 3. `arp -a`         -> Displays cached IP-to-MAC address bindings.
+# 4. `netstat -an`    -> Lists active TCP connections and listening UDP/TCP ports.
+# 5. `nslookup`       -> Queries the DNS server for domain-to-IP resolution.
+# 6. `tracert`        -> Traces every router hop along the path using ICMP TTL.
+# ------------------------------------------------------------------------------
+ipconfig /all
+ping 192.168.1.1
+arp -a
+netstat -an
+nslookup www.google.com
+tracert www.google.com

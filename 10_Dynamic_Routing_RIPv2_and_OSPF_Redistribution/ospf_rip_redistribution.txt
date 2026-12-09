@@ -1,0 +1,113 @@
+! ==============================================================================
+! EXPERIMENT 10: OSPF & RIPv2 COEXISTENCE — MUTUAL ROUTE REDISTRIBUTION (ASBR)
+! Directly Copy-Pasteable Cisco IOS Configuration (R1, R2 ASBR, R3)
+! ==============================================================================
+!
+! Conceptual Answer — Can OSPF and RIP both work on one network?
+! YES. An Autonomous System Boundary Router (ASBR — here R2) runs both `router
+! ospf 1` and `router rip` simultaneously and performs MUTUAL REDISTRIBUTION:
+! - RIP -> OSPF: `redistribute rip metric 20 subnets` injects RIP routes into
+!   OSPF as Type-2 External (`O E2`) routes (AD = 110).
+! - OSPF -> RIP: `redistribute ospf 1 metric 2` injects OSPF routes into RIP
+!   with an explicit hop-count seed metric of 2 (since OSPF link cost > 15
+!   would be treated as infinity/unreachable by RIP!).
+! ==============================================================================
+
+
+! ------------------------------------------------------------------------------
+! PART 1: ROUTER 1 (R1 - PURE OSPF AREA 0 DOMAIN)
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! Advertises LAN 192.168.10.0/24 and WAN link 10.1.1.0/30 into OSPF Area 0.
+! Will learn R3's RIP routes (192.168.20.0/24) as `O E2` routes via R2 (ASBR).
+! ------------------------------------------------------------------------------
+enable
+configure terminal
+hostname R1
+interface FastEthernet0/0
+ ip address 192.168.10.1 255.255.255.0
+ no shutdown
+ exit
+interface Serial0/0/0
+ ip address 10.1.1.1 255.255.255.252
+ clock rate 64000
+ no shutdown
+ exit
+router ospf 1
+ router-id 1.1.1.1
+ network 192.168.10.0 0.0.0.255 area 0
+ network 10.1.1.0 0.0.0.3 area 0
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART 2: ROUTER 2 (R2 - ASBR BRIDGING OSPF AREA 0 AND RIPv2)
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! Serial0/0/0 sits in OSPF Area 0 (`10.1.1.2/30`); Serial0/0/1 sits in RIPv2
+! (`10.2.2.1/30`). Both routing processes redistribute into each other with
+! explicit seed metrics (`metric 20 subnets` for OSPF, `metric 2` for RIP).
+! ------------------------------------------------------------------------------
+enable
+configure terminal
+hostname R2
+interface Serial0/0/0
+ ip address 10.1.1.2 255.255.255.252
+ no shutdown
+ exit
+interface Serial0/0/1
+ ip address 10.2.2.1 255.255.255.252
+ clock rate 64000
+ no shutdown
+ exit
+router ospf 1
+ router-id 2.2.2.2
+ network 10.1.1.0 0.0.0.3 area 0
+ redistribute rip metric 20 subnets
+ exit
+router rip
+ version 2
+ no auto-summary
+ network 10.0.0.0
+ redistribute ospf 1 metric 2
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART 3: ROUTER 3 (R3 - PURE RIPv2 DOMAIN)
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! Advertises LAN 192.168.20.0/24 and WAN link 10.2.2.0/30 into RIPv2.
+! Will learn R1's OSPF routes (192.168.10.0/24) as `R` routes with metric 2.
+! ------------------------------------------------------------------------------
+enable
+configure terminal
+hostname R3
+interface FastEthernet0/0
+ ip address 192.168.20.1 255.255.255.0
+ no shutdown
+ exit
+interface Serial0/0/1
+ ip address 10.2.2.2 255.255.255.252
+ no shutdown
+ exit
+router rip
+ version 2
+ no auto-summary
+ network 192.168.20.0
+ network 10.0.0.0
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART 4: VERIFICATION COMMANDS
+! ------------------------------------------------------------------------------
+show ip route
+show ip protocols
+ping 192.168.20.1

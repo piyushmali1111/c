@@ -1,0 +1,13 @@
+# Compiled binaries & build artifacts
+*.exe
+*.class
+*.o
+*.obj
+
+# Received test outputs
+received_*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/

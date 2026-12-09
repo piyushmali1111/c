@@ -1,0 +1,28 @@
+# ==============================================================================
+# EXPERIMENT 14: WIRESHARK & TSHARK PACKET FORMAT ANALYSIS FILTERS
+# Directly Copy-Pasteable Wireshark Display Filters & TShark CLI Commands
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# PART 1: WIRESHARK GUI DISPLAY FILTERS
+# ------------------------------------------------------------------------------
+# Use & Logic:
+# Paste into Wireshark's top display filter toolbar to isolate specific
+# headers (Ethernet II, IPv4, TCP, UDP) during live or saved captures.
+# ------------------------------------------------------------------------------
+eth.type == 0x0800 && tcp
+tcp.port == 5000
+udp.port == 5001
+tcp.flags.syn == 1
+
+
+# ------------------------------------------------------------------------------
+# PART 2: TSHARK CLI HEADER FIELD EXTRACTION
+# ------------------------------------------------------------------------------
+# Use & Logic:
+# Extracts Layer 2/3/4 header fields from a `.pcapng` capture file directly
+# into formatted columns in PowerShell/CMD for automated protocol auditing.
+# ------------------------------------------------------------------------------
+tshark -r capture.pcapng -Y "eth.type == 0x0800 && tcp" -T fields -e frame.number -e ip.src -e ip.dst -e tcp.srcport -e tcp.dstport -e tcp.flags
+tshark -r capture.pcapng -Y "udp" -T fields -e frame.number -e ip.src -e ip.dst -e udp.srcport -e udp.dstport -e udp.length

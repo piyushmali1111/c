@@ -1,0 +1,128 @@
+! ==============================================================================
+! EXPERIMENT 10: DYNAMIC ROUTING VIA RIPv2
+! Directly Copy-Pasteable Cisco IOS Configuration
+! ==============================================================================
+
+
+! ------------------------------------------------------------------------------
+! PART A: 3-ROUTER LINEAR RIPv2 TOPOLOGY (R1 <-> R2 <-> R3)
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! - `router rip` enables the RIP distance-vector routing process (Bellman-Ford).
+! - `version 2` switches from classful RIPv1 to classless RIPv2 (supports VLSM
+!   and multicast updates on 224.0.0.9).
+! - `no auto-summary` prevents RIP from summarizing subnets at classful
+!   boundaries (critical for 10.0.0.0/30 point-to-point WAN links).
+! - `network <classful-net>` enables RIP on all interfaces falling inside that
+!   major network.
+! ------------------------------------------------------------------------------
+
+! --- ROUTER 1 (R1 - Left LAN & WAN) ---
+enable
+configure terminal
+hostname R1
+interface FastEthernet0/0
+ ip address 192.168.10.1 255.255.255.0
+ no shutdown
+ exit
+interface Serial0/0/0
+ ip address 10.0.0.1 255.255.255.252
+ clock rate 64000
+ no shutdown
+ exit
+router rip
+ version 2
+ no auto-summary
+ network 192.168.10.0
+ network 10.0.0.0
+ exit
+end
+write memory
+
+! --- ROUTER 2 (R2 - Core WAN) ---
+enable
+configure terminal
+hostname R2
+interface Serial0/0/0
+ ip address 10.0.0.2 255.255.255.252
+ no shutdown
+ exit
+interface Serial0/0/1
+ ip address 10.0.0.5 255.255.255.252
+ clock rate 64000
+ no shutdown
+ exit
+router rip
+ version 2
+ no auto-summary
+ network 10.0.0.0
+ exit
+end
+write memory
+
+! --- ROUTER 3 (R3 - Right LAN & WAN) ---
+enable
+configure terminal
+hostname R3
+interface FastEthernet0/0
+ ip address 192.168.20.1 255.255.255.0
+ no shutdown
+ exit
+interface Serial0/0/1
+ ip address 10.0.0.6 255.255.255.252
+ no shutdown
+ exit
+router rip
+ version 2
+ no auto-summary
+ network 192.168.20.0
+ network 10.0.0.0
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART B: 6-ROUTER RING RIPv2 TOPOLOGY (MATCHING PACKET TRACER SCREENSHOTS)
+! ------------------------------------------------------------------------------
+! Use & Logic:
+! Mirrors Router2 from the 6-router Packet Tracer ring (`rip_cli.png`):
+! - `GigabitEthernet0/0` serves LAN `192.168.30.0/24` and is set as
+!   `passive-interface GigabitEthernet0/0` so RIP updates are NOT broadcast/
+!   multicast unnecessarily toward host PCs, while the subnet is still advertised.
+! - `GigabitEthernet0/1` (`10.0.23.2/30`) and `GigabitEthernet0/2` (`10.0.34.1/30`)
+!   exchange RIPv2 updates with Router1 and Router3 around the ring.
+! ------------------------------------------------------------------------------
+enable
+configure terminal
+hostname Router2
+interface GigabitEthernet0/0
+ ip address 192.168.30.1 255.255.255.0
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ ip address 10.0.23.2 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/2
+ ip address 10.0.34.1 255.255.255.252
+ no shutdown
+ exit
+router rip
+ version 2
+ no auto-summary
+ passive-interface GigabitEthernet0/0
+ network 10.0.0.0
+ network 192.168.30.0
+ exit
+end
+write memory
+
+
+! ------------------------------------------------------------------------------
+! PART C: VERIFICATION COMMANDS
+! ------------------------------------------------------------------------------
+show ip route rip
+show ip protocols
+show ip rip database
+ping 192.168.20.1
