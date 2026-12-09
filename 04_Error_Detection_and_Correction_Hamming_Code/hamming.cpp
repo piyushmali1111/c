@@ -1,73 +1,163 @@
 #include <iostream>
-#include <vector>
 #include <string>
+#include <cmath>
 using namespace std;
 
+// Find number of parity bits required
+int getParityBits(int m) {
+    int r = 0;
+
+    while (pow(2, r) < (m + r + 1))
+        r++;
+
+    return r;
+}
+
+// Generate Hamming code at sender
+string generateHamming(string data) {
+    int m = data.length();
+    int r = getParityBits(m);
+
+    int total = m + r;
+
+    // 1-indexed Hamming array
+    string hamming(total + 1, '0');
+
+    int j = 0;
+
+    // Put data bits in non-parity positions
+    for (int i = 1; i <= total; i++) {
+        if ((i & (i - 1)) != 0) {
+            hamming[i] = data[j++];
+        }
+    }
+
+    // Calculate parity bits
+    for (int p = 1; p <= total; p *= 2) {
+        int parity = 0;
+
+        for (int i = 1; i <= total; i++) {
+            if (i & p) {
+                if (hamming[i] == '1')
+                    parity++;
+            }
+        }
+
+        hamming[p] = (parity % 2 == 0) ? '0' : '1';
+    }
+
+    // Convert to normal string
+    string result = "";
+
+    for (int i = 1; i <= total; i++)
+        result += hamming[i];
+
+    return result;
+}
+
+// Detect and correct error at receiver
+string checkHamming(string received) {
+    int n = received.length();
+
+    // Make it 1-indexed
+    string hamming = " " + received;
+
+    int errorPosition = 0;
+
+    // Calculate syndrome
+    for (int p = 1; p <= n; p *= 2) {
+        int parity = 0;
+
+        for (int i = 1; i <= n; i++) {
+            if (i & p) {
+                if (hamming[i] == '1')
+                    parity++;
+            }
+        }
+
+        if (parity % 2 != 0)
+            errorPosition += p;
+    }
+
+    if (errorPosition == 0) {
+        cout << "\nNo Error Detected.\n";
+    }
+    else {
+        cout << "\nError Detected at position: "
+             << errorPosition << endl;
+
+        // Correct the error
+        hamming[errorPosition] =
+            (hamming[errorPosition] == '0') ? '1' : '0';
+
+        cout << "Corrected Data: ";
+
+        for (int i = 1; i <= n; i++)
+            cout << hamming[i];
+
+        cout << endl;
+    }
+
+    // Extract original data bits
+    string data = "";
+
+    for (int i = 1; i <= n; i++) {
+        if ((i & (i - 1)) != 0)
+            data += hamming[i];
+    }
+
+    return data;
+}
+
 int main() {
-    string bin;
-    cout << "Enter 8-bit binary data: ";
-    cin >> bin;
+    int ch;
+    string data, transmit, received;
 
-    // Ensure the input is exactly 8 bits containing only 0s and 1s
-    if (bin.length() != 8 || bin.find_first_not_of("01") != string::npos) {
-        cout << "Invalid input! Enter exactly 8 binary bits (0 or 1).\n";
-        return 1;
-    }
+    do {
+        cout << "\nHamming Code Error Detection\n";
+        cout << "1. Sender\n";
+        cout << "2. Receiver\n";
+        cout << "3. Exit\n";
+        cout << "Enter choice: ";
+        cin >> ch;
 
-    // Convert each character ('0' or '1') into integer 0 or 1
-    vector<int> d(8);
-    for (int i = 0; i < 8; ++i) {
-        d[i] = bin[i] - '0';
-    }
+        switch (ch) {
 
-    // 1-based 12-bit Hamming codeword (index 0 is unused)
-    // Parity bits go at powers of 2: 1, 2, 4, 8
-    // Data bits go at the remaining positions: 3, 5, 6, 7, 9, 10, 11, 12
-    vector<int> h(13, 0);
-    h[3] = d[0];
-    h[5] = d[1];
-    h[6] = d[2];
-    h[7] = d[3];
-    h[9] = d[4];
-    h[10] = d[5];
-    h[11] = d[6];
-    h[12] = d[7];
+        case 1: {
+            cout << "Enter data bits: ";
+            cin >> data;
 
-    // Compute even parity bits using XOR
-    h[1] = h[3] ^ h[5] ^ h[7] ^ h[9] ^ h[11];
-    h[2] = h[3] ^ h[6] ^ h[7] ^ h[10] ^ h[11];
-    h[4] = h[5] ^ h[6] ^ h[7] ^ h[12];
-    h[8] = h[9] ^ h[10] ^ h[11] ^ h[12];
+            transmit = generateHamming(data);
 
-    cout << "Encoded 12-bit Hamming Code: ";
-    for (int i = 1; i <= 12; ++i) cout << h[i];
-    cout << "\n";
+            cout << "\nOriginal Data: " << data << endl;
+            cout << "Hamming Code: " << transmit << endl;
 
-    // Simulate a single-bit error at position 5
-    h[5] ^= 1;
-    cout << "Received Code with Error injected at bit 5: ";
-    for (int i = 1; i <= 12; ++i) cout << h[i];
-    cout << "\n";
+            break;
+        }
 
-    // Recalculate parity checks at the receiver to get syndrome bits (s8 s4 s2 s1)
-    int s1 = h[1] ^ h[3] ^ h[5] ^ h[7] ^ h[9] ^ h[11];
-    int s2 = h[2] ^ h[3] ^ h[6] ^ h[7] ^ h[10] ^ h[11];
-    int s4 = h[4] ^ h[5] ^ h[6] ^ h[7] ^ h[12];
-    int s8 = h[8] ^ h[9] ^ h[10] ^ h[11] ^ h[12];
+        case 2: {
+            cout << "Enter received Hamming code: ";
+            cin >> received;
 
-    // Combine syndrome bits into the 1-based decimal error position
-    int errorPos = s1 * 1 + s2 * 2 + s4 * 4 + s8 * 8;
-    cout << "Calculated Syndrome Error Position: Bit " << errorPos << "\n";
+            cout << "\nReceived Data: " << received << endl;
 
-    // Flip the corrupted bit back if an error was found
-    if (errorPos > 0 && errorPos <= 12) {
-        h[errorPos] ^= 1;
-        cout << "Corrected Hamming Code: ";
-        for (int i = 1; i <= 12; ++i) cout << h[i];
-        cout << "\n";
-    } else {
-        cout << "No error detected.\n";
-    }
+            string correctedData = checkHamming(received);
+
+            cout << "Original Data Bits: "
+                 << correctedData << endl;
+
+            break;
+        }
+
+        case 3:
+            cout << "Exiting\n";
+            break;
+
+        default:
+            cout << "Invalid Choice\n";
+        }
+
+    } while (ch != 3);
 
     return 0;
 }
